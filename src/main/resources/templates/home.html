@@ -1,0 +1,49 @@
+<div class="max-w-screen-xl mx-auto p-4">
+    <h1 class="text-3xl font-bold text-center mt-10 mb-8">All Posts</h1>
+
+    <div th:if="${#lists.isEmpty(posts)}" class="text-center text-slate-500 mt-10">
+        <p>No posts yet.</p>
+        <a href="/create-post" class="text-slate-800 underline">Create your first post</a>
+    </div>
+
+    <div th:unless="${#lists.isEmpty(posts)}" class="overflow-x-auto">
+        <table class="w-full text-sm text-left text-slate-700">
+            <thead class="text-xs text-slate-700 uppercase bg-gray-100 border-b border-gray-300">
+                <tr>
+                    <th class="px-6 py-3">#</th>
+                    <th class="px-6 py-3">Title</th>
+                    <th class="px-6 py-3">Content</th>
+                    <th class="px-6 py-3 text-center">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="post, iter : ${posts}" class="border-b border-gray-200 hover:bg-gray-50">
+                    <td class="px-6 py-4" th:text="${iter.index + 1}">1</td>
+                    <td class="px-6 py-4 font-medium" th:text="${post.title}">Title</td>
+                    <td class="px-6 py-4">
+                        <span th:text="${#strings.abbreviate(post.content, 80)}">Content preview...</span>
+                    </td>
+                    <td class="px-6 py-4 text-center">
+                        <div class="flex items-center justify-center gap-2">
+                            <a th:href="@{'/view-post/' + ${post.id}}"
+                               class="rounded bg-blue-600 px-3 py-1 text-xs text-white hover:bg-blue-500">
+                                View
+                            </a>
+                            <a th:href="@{'/edit-post/' + ${post.id}}"
+                               class="rounded bg-slate-800 px-3 py-1 text-xs text-white hover:bg-slate-700">
+                                Edit
+                            </a>
+                            <form th:action="@{'/delete-post/' + ${post.id}}" method="post" class="inline"
+                                  onsubmit="return confirm('Are you sure?');">
+                                <button type="submit"
+                                        class="rounded bg-red-600 px-3 py-1 text-xs text-white hover:bg-red-500">
+                                    Delete
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>

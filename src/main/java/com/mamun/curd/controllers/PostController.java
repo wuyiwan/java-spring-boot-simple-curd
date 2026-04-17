@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import java.util.List;
 
 @Controller
 public class PostController {
@@ -26,12 +27,21 @@ public class PostController {
     @GetMapping("/")
     public String home(Model model, @RequestParam(required = false) String user) {
         model.addAttribute("page", "home");
-        model.addAttribute("users", userRepository.findAll());
         model.addAttribute("selectedUser", user);
+        
+        List<Post> allPosts = postRepository.findAll();
+        List<String> postUsers = allPosts.stream()
+                .map(Post::getUser)
+                .filter(u -> u != null && !u.isEmpty())
+                .distinct()
+                .sorted()
+                .toList();
+        model.addAttribute("postUsers", postUsers);
+        
         if (user != null && !user.isEmpty()) {
             model.addAttribute("posts", postRepository.findByUser(user));
         } else {
-            model.addAttribute("posts", postRepository.findAll());
+            model.addAttribute("posts", allPosts);
         }
         return "layouts/main";
     }

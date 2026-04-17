@@ -34,7 +34,10 @@
                     </li>
                     <li th:if="${session.user != null}">
                         <span class="block py-2 px-3 text-blue-600 font-medium md:p-0">
-                            Welcome, <span th:text="${session.user.username}">User</span>
+                            Welcome, 
+                            <a th:href="@{'/user/' + ${session.user.username}}" 
+                               class="text-blue-600 hover:text-blue-800 hover:underline"
+                               th:text="${session.user.username}">User</a>
                         </span>
                     </li>
                     <li th:if="${session.user != null}">

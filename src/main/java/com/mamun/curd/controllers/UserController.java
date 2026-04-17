@@ -1,22 +1,28 @@
 package com.mamun.curd.controllers;
 
+import com.mamun.curd.models.Post;
 import com.mamun.curd.models.User;
+import com.mamun.curd.repositories.PostRepository;
 import com.mamun.curd.services.UserService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import jakarta.servlet.http.HttpSession;
+import java.util.List;
 import java.util.Optional;
 
 @Controller
 public class UserController {
 
     private final UserService userService;
+    private final PostRepository postRepository;
 
-    public UserController(UserService userService) {
+    public UserController(UserService userService, PostRepository postRepository) {
         this.userService = userService;
+        this.postRepository = postRepository;
     }
 
     @GetMapping("/register")
@@ -77,5 +83,20 @@ public class UserController {
     public String logout(HttpSession session) {
         session.invalidate();
         return "redirect:/";
+    }
+
+    @GetMapping("/user/{username}")
+    public String userProfile(@PathVariable String username, Model model) {
+        Optional<User> userOpt = userService.findByUsername(username);
+        if (userOpt.isEmpty()) {
+            return "redirect:/";
+        }
+        User profileUser = userOpt.get();
+        List<Post> userPosts = postRepository.findByUser(username);
+        
+        model.addAttribute("page", "user-profile");
+        model.addAttribute("profileUser", profileUser);
+        model.addAttribute("posts", userPosts);
+        return "layouts/main";
     }
 }

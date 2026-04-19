@@ -45,36 +45,36 @@ public class PostController {
         model.addAttribute("postUsers", postUsers);
         
         List<Post> postsToDisplay;
-        if (user != null && !user.isEmpty()) {
-            postsToDisplay = postRepository.findByUser(user);
-        } else {
-            postsToDisplay = allPosts;
-        }
         
-        java.util.Set<Long> matchingPostIds = new java.util.HashSet<>();
         if (loggedInUser != null && loggedInUser.getPreferencesList() != null 
                 && !loggedInUser.getPreferencesList().isEmpty()) {
             List<String> userPreferences = loggedInUser.getPreferencesList();
+            model.addAttribute("hasPreferences", true);
             
-            postsToDisplay = postsToDisplay.stream()
+            postsToDisplay = allPosts.stream()
+                    .filter(post -> countMatchingTags(post, userPreferences) > 0)
                     .sorted((p1, p2) -> {
                         long p1Match = countMatchingTags(p1, userPreferences);
                         long p2Match = countMatchingTags(p2, userPreferences);
-                        if (p1Match > 0) matchingPostIds.add(p1.getId());
-                        if (p2Match > 0) matchingPostIds.add(p2.getId());
                         return Long.compare(p2Match, p1Match);
                     })
                     .toList();
             
-            for (Post post : postsToDisplay) {
-                if (countMatchingTags(post, userPreferences) > 0) {
-                    matchingPostIds.add(post.getId());
-                }
+            java.util.Set<Long> matchingIds = postsToDisplay.stream()
+                    .map(Post::getId)
+                    .collect(java.util.stream.Collectors.toSet());
+            model.addAttribute("matchingPostIds", matchingIds);
+        } else {
+            model.addAttribute("hasPreferences", false);
+            if (user != null && !user.isEmpty()) {
+                postsToDisplay = postRepository.findByUser(user);
+            } else {
+                postsToDisplay = allPosts;
             }
+            model.addAttribute("matchingPostIds", new java.util.HashSet<>());
         }
         
         model.addAttribute("posts", postsToDisplay);
-        model.addAttribute("matchingPostIds", matchingPostIds);
         return "layouts/main";
     }
     

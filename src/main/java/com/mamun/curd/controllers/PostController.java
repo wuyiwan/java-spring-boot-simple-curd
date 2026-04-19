@@ -67,10 +67,24 @@ public class PostController {
             List<User> recommendedUsers = followService.getRecommendedUsers(loggedInUser, 5);
             model.addAttribute("recommendedUsers", recommendedUsers);
             
+            Map<Long, Boolean> canLikePosts = new HashMap<>();
+            
             for (Post post : allPosts) {
                 postLikeCounts.put(post.getId(), likeService.getLikeCount(post.getId()));
                 userLikedPosts.put(post.getId(), likeService.hasLiked(loggedInUser.getId(), post.getId()));
+                
+                boolean canLike = false;
+                Optional<User> postAuthorOpt = userRepository.findByUsername(post.getUser());
+                if (postAuthorOpt.isPresent()) {
+                    User postAuthor = postAuthorOpt.get();
+                    if (postAuthor.getId().equals(loggedInUser.getId()) || 
+                        followService.isFollowing(loggedInUser.getId(), postAuthor.getId())) {
+                        canLike = true;
+                    }
+                }
+                canLikePosts.put(post.getId(), canLike);
             }
+            model.addAttribute("canLikePosts", canLikePosts);
         } else {
             for (Post post : allPosts) {
                 postLikeCounts.put(post.getId(), likeService.getLikeCount(post.getId()));
@@ -300,5 +314,25 @@ public class PostController {
         }
         
         return "redirect:/view-post/" + id;
+    }
+
+    @PostMapping("/toggle-like-post/{id}")
+    public String toggleLikePost(@PathVariable Long id, HttpSession session) {
+        User loggedInUser = (User) session.getAttribute("user");
+        if (loggedInUser == null) {
+            return "redirect:/login";
+        }
+        
+        try {
+            if (likeService.hasLiked(loggedInUser.getId(), id)) {
+                likeService.unlikePost(loggedInUser.getId(), id);
+            } else {
+                likeService.likePost(loggedInUser.getId(), id);
+            }
+        } catch (RuntimeException e) {
+            // 忽略错误，继续重定向
+        }
+        
+        return "redirect:/";
     }
 }

@@ -1,5 +1,6 @@
 package com.mamun.curd.controllers;
 
+import com.mamun.curd.constants.Tags;
 import com.mamun.curd.models.Post;
 import com.mamun.curd.models.User;
 import com.mamun.curd.repositories.PostRepository;
@@ -25,9 +26,14 @@ public class PostController {
     }
 
     @GetMapping("/")
-    public String home(Model model, @RequestParam(required = false) String user) {
+    public String home(Model model, 
+                      @RequestParam(required = false) String user,
+                      HttpSession session) {
         model.addAttribute("page", "home");
         model.addAttribute("selectedUser", user);
+        
+        User loggedInUser = (User) session.getAttribute("user");
+        model.addAttribute("loggedInUser", loggedInUser);
         
         List<Post> allPosts = postRepository.findAll();
         List<String> postUsers = allPosts.stream()
@@ -38,12 +44,47 @@ public class PostController {
                 .toList();
         model.addAttribute("postUsers", postUsers);
         
+        List<Post> postsToDisplay;
         if (user != null && !user.isEmpty()) {
-            model.addAttribute("posts", postRepository.findByUser(user));
+            postsToDisplay = postRepository.findByUser(user);
         } else {
-            model.addAttribute("posts", allPosts);
+            postsToDisplay = allPosts;
         }
+        
+        java.util.Set<Long> matchingPostIds = new java.util.HashSet<>();
+        if (loggedInUser != null && loggedInUser.getPreferencesList() != null 
+                && !loggedInUser.getPreferencesList().isEmpty()) {
+            List<String> userPreferences = loggedInUser.getPreferencesList();
+            
+            postsToDisplay = postsToDisplay.stream()
+                    .sorted((p1, p2) -> {
+                        long p1Match = countMatchingTags(p1, userPreferences);
+                        long p2Match = countMatchingTags(p2, userPreferences);
+                        if (p1Match > 0) matchingPostIds.add(p1.getId());
+                        if (p2Match > 0) matchingPostIds.add(p2.getId());
+                        return Long.compare(p2Match, p1Match);
+                    })
+                    .toList();
+            
+            for (Post post : postsToDisplay) {
+                if (countMatchingTags(post, userPreferences) > 0) {
+                    matchingPostIds.add(post.getId());
+                }
+            }
+        }
+        
+        model.addAttribute("posts", postsToDisplay);
+        model.addAttribute("matchingPostIds", matchingPostIds);
         return "layouts/main";
+    }
+    
+    private long countMatchingTags(Post post, List<String> preferences) {
+        if (post.getTagsList() == null || post.getTagsList().isEmpty()) {
+            return 0;
+        }
+        return post.getTagsList().stream()
+                .filter(preferences::contains)
+                .count();
     }
 
     @GetMapping("/create-post")
@@ -55,16 +96,22 @@ public class PostController {
         model.addAttribute("page", "create-post");
         model.addAttribute("post", new Post());
         model.addAttribute("loggedInUser", loggedInUser);
+        model.addAttribute("allTags", Tags.getAllTags());
         return "layouts/main";
     }
 
     @PostMapping("/create-post")
-    public String createPost(Post post, HttpSession session) {
+    public String createPost(Post post,
+                           @RequestParam(required = false) List<String> tags,
+                           HttpSession session) {
         User loggedInUser = (User) session.getAttribute("user");
         if (loggedInUser == null) {
             return "redirect:/login";
         }
         post.setUser(loggedInUser.getUsername());
+        if (tags != null && !tags.isEmpty()) {
+            post.setTagsList(tags);
+        }
         postRepository.save(post);
         return "redirect:/";
     }
@@ -81,31 +128,71 @@ public class PostController {
     }
 
     @GetMapping("/edit-post/{id}")
-    public String editPostForm(@PathVariable Long id, Model model) {
+    public String editPostForm(@PathVariable Long id, Model model, HttpSession session) {
+        User loggedInUser = (User) session.getAttribute("user");
+        if (loggedInUser == null) {
+            return "redirect:/login";
+        }
+        
         Post post = postRepository.findById(id).orElse(null);
         if (post == null) {
             return "redirect:/";
         }
+        
+        if (!post.getUser().equals(loggedInUser.getUsername())) {
+            return "redirect:/view-post/" + id;
+        }
+        
         model.addAttribute("page", "edit-post");
         model.addAttribute("post", post);
+        model.addAttribute("allTags", Tags.getAllTags());
         return "layouts/main";
     }
 
     @PostMapping("/edit-post/{id}")
-    public String editPost(@PathVariable Long id, Post post) {
+    public String editPost(@PathVariable Long id, 
+                          Post post,
+                          @RequestParam(required = false) List<String> tags,
+                          HttpSession session) {
+        User loggedInUser = (User) session.getAttribute("user");
+        if (loggedInUser == null) {
+            return "redirect:/login";
+        }
+        
         Post existing = postRepository.findById(id).orElse(null);
         if (existing == null) {
             return "redirect:/";
         }
+        
+        if (!existing.getUser().equals(loggedInUser.getUsername())) {
+            return "redirect:/view-post/" + id;
+        }
+        
         existing.setTitle(post.getTitle());
         existing.setContent(post.getContent());
-        existing.setUser(post.getUser());
+        if (tags != null) {
+            existing.setTagsList(tags);
+        }
         postRepository.save(existing);
         return "redirect:/view-post/" + id;
     }
 
     @PostMapping("/delete-post/{id}")
-    public String deletePost(@PathVariable Long id) {
+    public String deletePost(@PathVariable Long id, HttpSession session) {
+        User loggedInUser = (User) session.getAttribute("user");
+        if (loggedInUser == null) {
+            return "redirect:/login";
+        }
+        
+        Post post = postRepository.findById(id).orElse(null);
+        if (post == null) {
+            return "redirect:/";
+        }
+        
+        if (!post.getUser().equals(loggedInUser.getUsername())) {
+            return "redirect:/view-post/" + id;
+        }
+        
         postRepository.deleteById(id);
         return "redirect:/";
     }

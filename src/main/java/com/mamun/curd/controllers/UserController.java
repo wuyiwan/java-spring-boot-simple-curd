@@ -1,5 +1,6 @@
 package com.mamun.curd.controllers;
 
+import com.mamun.curd.constants.Tags;
 import com.mamun.curd.models.Post;
 import com.mamun.curd.models.User;
 import com.mamun.curd.repositories.PostRepository;
@@ -31,6 +32,7 @@ public class UserController {
             return "redirect:/";
         }
         model.addAttribute("page", "register");
+        model.addAttribute("allTags", Tags.getAllTags());
         return "layouts/main";
     }
 
@@ -38,10 +40,16 @@ public class UserController {
     public String register(@RequestParam String username,
                           @RequestParam String password,
                           @RequestParam(required = false) String email,
+                          @RequestParam(required = false) List<String> preferences,
                           Model model,
                           HttpSession session) {
         try {
-            User user = userService.register(username, password, email);
+            User user;
+            if (preferences != null && !preferences.isEmpty()) {
+                user = userService.register(username, password, email, preferences);
+            } else {
+                user = userService.register(username, password, email);
+            }
             session.setAttribute("user", user);
             return "redirect:/";
         } catch (RuntimeException e) {
@@ -49,6 +57,7 @@ public class UserController {
             model.addAttribute("error", e.getMessage());
             model.addAttribute("username", username);
             model.addAttribute("email", email);
+            model.addAttribute("allTags", Tags.getAllTags());
             return "layouts/main";
         }
     }
@@ -86,7 +95,9 @@ public class UserController {
     }
 
     @GetMapping("/user/{username}")
-    public String userProfile(@PathVariable String username, Model model) {
+    public String userProfile(@PathVariable String username, 
+                             Model model,
+                             HttpSession session) {
         Optional<User> userOpt = userService.findByUsername(username);
         if (userOpt.isEmpty()) {
             return "redirect:/";
@@ -94,9 +105,32 @@ public class UserController {
         User profileUser = userOpt.get();
         List<Post> userPosts = postRepository.findByUser(username);
         
+        User loggedInUser = (User) session.getAttribute("user");
+        model.addAttribute("loggedInUser", loggedInUser);
+        model.addAttribute("allTags", Tags.getAllTags());
+        
         model.addAttribute("page", "user-profile");
         model.addAttribute("profileUser", profileUser);
         model.addAttribute("posts", userPosts);
         return "layouts/main";
+    }
+
+    @PostMapping("/update-preferences")
+    public String updatePreferences(@RequestParam(required = false) List<String> preferences,
+                                    HttpSession session) {
+        User loggedInUser = (User) session.getAttribute("user");
+        if (loggedInUser == null) {
+            return "redirect:/login";
+        }
+        
+        Optional<User> userOpt = userService.findById(loggedInUser.getId());
+        if (userOpt.isPresent()) {
+            User user = userOpt.get();
+            user.setPreferencesList(preferences);
+            userService.updateUser(user);
+            session.setAttribute("user", user);
+        }
+        
+        return "redirect:/user/" + loggedInUser.getUsername();
     }
 }

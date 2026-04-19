@@ -5,6 +5,7 @@ import com.mamun.curd.repositories.UserRepository;
 import org.springframework.stereotype.Service;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -41,6 +42,22 @@ public class UserService {
         }
         String hashedPassword = hashPassword(password);
         User user = new User(username, hashedPassword, email);
+        return userRepository.save(user);
+    }
+
+    public User register(String username, String password, String email, List<String> preferences) {
+        if (userRepository.existsByUsername(username)) {
+            throw new RuntimeException("Username already exists");
+        }
+        if (email != null && !email.isEmpty() && userRepository.existsByEmail(email)) {
+            throw new RuntimeException("Email already exists");
+        }
+        String hashedPassword = hashPassword(password);
+        User user = new User(username, hashedPassword, email, preferences);
+        return userRepository.save(user);
+    }
+
+    public User updateUser(User user) {
         return userRepository.save(user);
     }
 

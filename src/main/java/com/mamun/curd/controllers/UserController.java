@@ -4,6 +4,8 @@ import com.mamun.curd.constants.Tags;
 import com.mamun.curd.models.Post;
 import com.mamun.curd.models.User;
 import com.mamun.curd.repositories.PostRepository;
+import com.mamun.curd.services.FollowService;
+import com.mamun.curd.services.LikeService;
 import com.mamun.curd.services.UserService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -20,10 +22,15 @@ public class UserController {
 
     private final UserService userService;
     private final PostRepository postRepository;
+    private final FollowService followService;
+    private final LikeService likeService;
 
-    public UserController(UserService userService, PostRepository postRepository) {
+    public UserController(UserService userService, PostRepository postRepository,
+                          FollowService followService, LikeService likeService) {
         this.userService = userService;
         this.postRepository = postRepository;
+        this.followService = followService;
+        this.likeService = likeService;
     }
 
     @GetMapping("/register")
@@ -109,6 +116,19 @@ public class UserController {
         model.addAttribute("loggedInUser", loggedInUser);
         model.addAttribute("allTags", Tags.getAllTags());
         
+        long followersCount = followService.getFollowersCount(profileUser.getId());
+        long followingCount = followService.getFollowingCount(profileUser.getId());
+        long totalLikes = likeService.getUserTotalLikes(profileUser.getId());
+        
+        model.addAttribute("followersCount", followersCount);
+        model.addAttribute("followingCount", followingCount);
+        model.addAttribute("totalLikes", totalLikes);
+        
+        if (loggedInUser != null && !loggedInUser.getId().equals(profileUser.getId())) {
+            boolean isFollowing = followService.isFollowing(loggedInUser.getId(), profileUser.getId());
+            model.addAttribute("isFollowing", isFollowing);
+        }
+        
         model.addAttribute("page", "user-profile");
         model.addAttribute("profileUser", profileUser);
         model.addAttribute("posts", userPosts);
@@ -132,5 +152,51 @@ public class UserController {
         }
         
         return "redirect:/user/" + loggedInUser.getUsername();
+    }
+
+    @PostMapping("/follow/{username}")
+    public String followUser(@PathVariable String username,
+                             HttpSession session) {
+        User loggedInUser = (User) session.getAttribute("user");
+        if (loggedInUser == null) {
+            return "redirect:/login";
+        }
+        
+        Optional<User> userToFollowOpt = userService.findByUsername(username);
+        if (userToFollowOpt.isEmpty()) {
+            return "redirect:/";
+        }
+        
+        User userToFollow = userToFollowOpt.get();
+        try {
+            followService.follow(loggedInUser.getId(), userToFollow.getId());
+        } catch (RuntimeException e) {
+            // 忽略错误，继续重定向
+        }
+        
+        return "redirect:/user/" + username;
+    }
+
+    @PostMapping("/unfollow/{username}")
+    public String unfollowUser(@PathVariable String username,
+                               HttpSession session) {
+        User loggedInUser = (User) session.getAttribute("user");
+        if (loggedInUser == null) {
+            return "redirect:/login";
+        }
+        
+        Optional<User> userToUnfollowOpt = userService.findByUsername(username);
+        if (userToUnfollowOpt.isEmpty()) {
+            return "redirect:/";
+        }
+        
+        User userToUnfollow = userToUnfollowOpt.get();
+        try {
+            followService.unfollow(loggedInUser.getId(), userToUnfollow.getId());
+        } catch (RuntimeException e) {
+            // 忽略错误，继续重定向
+        }
+        
+        return "redirect:/user/" + username;
     }
 }

@@ -5,6 +5,8 @@ import com.mamun.curd.models.Post;
 import com.mamun.curd.models.User;
 import com.mamun.curd.repositories.PostRepository;
 import com.mamun.curd.repositories.UserRepository;
+import com.mamun.curd.services.FollowService;
+import com.mamun.curd.services.LikeService;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -12,17 +14,27 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Controller
 public class PostController {
 
     private final PostRepository postRepository;
     private final UserRepository userRepository;
+    private final FollowService followService;
+    private final LikeService likeService;
 
-    public PostController(PostRepository postRepository, UserRepository userRepository) {
+    public PostController(PostRepository postRepository, UserRepository userRepository,
+                          FollowService followService, LikeService likeService) {
         this.postRepository = postRepository;
         this.userRepository = userRepository;
+        this.followService = followService;
+        this.likeService = likeService;
     }
 
     @GetMapping("/")
@@ -45,13 +57,36 @@ public class PostController {
         model.addAttribute("postUsers", postUsers);
         
         List<Post> postsToDisplay;
+        Map<Long, Long> postLikeCounts = new HashMap<>();
+        Map<Long, Boolean> userLikedPosts = new HashMap<>();
+        
+        if (loggedInUser != null) {
+            List<String> followingUsernames = followService.getFollowingUsernames(loggedInUser.getId());
+            model.addAttribute("followingUsernames", followingUsernames);
+            
+            List<User> recommendedUsers = followService.getRecommendedUsers(loggedInUser, 5);
+            model.addAttribute("recommendedUsers", recommendedUsers);
+            
+            for (Post post : allPosts) {
+                postLikeCounts.put(post.getId(), likeService.getLikeCount(post.getId()));
+                userLikedPosts.put(post.getId(), likeService.hasLiked(loggedInUser.getId(), post.getId()));
+            }
+        } else {
+            for (Post post : allPosts) {
+                postLikeCounts.put(post.getId(), likeService.getLikeCount(post.getId()));
+            }
+        }
+        model.addAttribute("postLikeCounts", postLikeCounts);
+        model.addAttribute("userLikedPosts", userLikedPosts);
         
         if (loggedInUser != null && loggedInUser.getPreferencesList() != null 
                 && !loggedInUser.getPreferencesList().isEmpty()) {
             List<String> userPreferences = loggedInUser.getPreferencesList();
             model.addAttribute("hasPreferences", true);
             
-            postsToDisplay = allPosts.stream()
+            List<String> followingUsernames = followService.getFollowingUsernames(loggedInUser.getId());
+            
+            List<Post> preferencePosts = allPosts.stream()
                     .filter(post -> countMatchingTags(post, userPreferences) > 0)
                     .sorted((p1, p2) -> {
                         long p1Match = countMatchingTags(p1, userPreferences);
@@ -60,10 +95,21 @@ public class PostController {
                     })
                     .toList();
             
-            java.util.Set<Long> matchingIds = postsToDisplay.stream()
+            List<Post> followingPosts = allPosts.stream()
+                    .filter(post -> followingUsernames.contains(post.getUser()))
+                    .filter(post -> !preferencePosts.contains(post))
+                    .toList();
+            
+            postsToDisplay = new ArrayList<>();
+            postsToDisplay.addAll(preferencePosts);
+            postsToDisplay.addAll(followingPosts);
+            
+            java.util.Set<Long> preferenceIds = preferencePosts.stream()
                     .map(Post::getId)
                     .collect(java.util.stream.Collectors.toSet());
-            model.addAttribute("matchingPostIds", matchingIds);
+            model.addAttribute("matchingPostIds", preferenceIds);
+            
+            model.addAttribute("hasFollowingPosts", !followingPosts.isEmpty());
         } else {
             model.addAttribute("hasPreferences", false);
             if (user != null && !user.isEmpty()) {
@@ -72,6 +118,7 @@ public class PostController {
                 postsToDisplay = allPosts;
             }
             model.addAttribute("matchingPostIds", new java.util.HashSet<>());
+            model.addAttribute("hasFollowingPosts", false);
         }
         
         model.addAttribute("posts", postsToDisplay);
@@ -117,11 +164,37 @@ public class PostController {
     }
 
     @GetMapping("/view-post/{id}")
-    public String viewPost(@PathVariable Long id, Model model) {
+    public String viewPost(@PathVariable Long id, Model model, HttpSession session) {
         Post post = postRepository.findById(id).orElse(null);
         if (post == null) {
             return "redirect:/";
         }
+        
+        User loggedInUser = (User) session.getAttribute("user");
+        model.addAttribute("loggedInUser", loggedInUser);
+        
+        long likeCount = likeService.getLikeCount(post.getId());
+        model.addAttribute("likeCount", likeCount);
+        
+        if (loggedInUser != null) {
+            boolean hasLiked = likeService.hasLiked(loggedInUser.getId(), post.getId());
+            model.addAttribute("hasLiked", hasLiked);
+            
+            boolean canLike = false;
+            Optional<User> postAuthorOpt = userRepository.findByUsername(post.getUser());
+            if (postAuthorOpt.isPresent()) {
+                User postAuthor = postAuthorOpt.get();
+                if (postAuthor.getId().equals(loggedInUser.getId()) || 
+                    followService.isFollowing(loggedInUser.getId(), postAuthor.getId())) {
+                    canLike = true;
+                }
+            }
+            model.addAttribute("canLike", canLike);
+        } else {
+            model.addAttribute("hasLiked", false);
+            model.addAttribute("canLike", false);
+        }
+        
         model.addAttribute("page", "view-post");
         model.addAttribute("post", post);
         return "layouts/main";
@@ -195,5 +268,37 @@ public class PostController {
         
         postRepository.deleteById(id);
         return "redirect:/";
+    }
+
+    @PostMapping("/like-post/{id}")
+    public String likePost(@PathVariable Long id, HttpSession session) {
+        User loggedInUser = (User) session.getAttribute("user");
+        if (loggedInUser == null) {
+            return "redirect:/login";
+        }
+        
+        try {
+            likeService.likePost(loggedInUser.getId(), id);
+        } catch (RuntimeException e) {
+            // 忽略错误，继续重定向
+        }
+        
+        return "redirect:/view-post/" + id;
+    }
+
+    @PostMapping("/unlike-post/{id}")
+    public String unlikePost(@PathVariable Long id, HttpSession session) {
+        User loggedInUser = (User) session.getAttribute("user");
+        if (loggedInUser == null) {
+            return "redirect:/login";
+        }
+        
+        try {
+            likeService.unlikePost(loggedInUser.getId(), id);
+        } catch (RuntimeException e) {
+            // 忽略错误，继续重定向
+        }
+        
+        return "redirect:/view-post/" + id;
     }
 }

@@ -58,13 +58,33 @@ public class DataInitializer implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        if (userRepository.count() == 0) {
+        System.out.println("========== DataInitializer Starting ==========");
+        
+        long userCount = userRepository.count();
+        long postCount = postRepository.count();
+        
+        System.out.println("Current user count: " + userCount);
+        System.out.println("Current post count: " + postCount);
+        
+        if (userCount == 0) {
+            System.out.println("Creating sample users...");
             createSampleUsers();
+        } else {
+            System.out.println("Users already exist (" + userCount + " users), skipping user creation.");
         }
         
-        if (postRepository.count() == 0) {
+        if (postCount < 20) {
+            System.out.println("Post count is " + postCount + ", which is less than 20. Creating sample posts...");
+            System.out.println("Note: If you want a clean set of 20 posts, please delete the database file (crud.db) and restart.");
             createSamplePosts();
+        } else {
+            System.out.println("Posts already exist (" + postCount + " posts), skipping post creation.");
         }
+        
+        System.out.println("After initialization:");
+        System.out.println("User count: " + userRepository.count());
+        System.out.println("Post count: " + postRepository.count());
+        System.out.println("========== DataInitializer Completed ==========");
     }
 
     private void createSampleUsers() {

@@ -31,36 +31,42 @@
             
             <p class="text-slate-600 whitespace-pre-line mb-6" th:text="${post.content}">Post content goes here.</p>
             
-            <div th:if="${post.imagePath != null}" class="mb-6">
-                <h3 class="text-sm font-medium text-slate-500 mb-3">封面图片</h3>
-                <div class="relative group cursor-pointer" id="postImageContainer">
-                    <img th:src="${post.imagePath}" alt="Post image" id="postImage"
-                         class="max-w-full h-auto rounded-lg shadow-md transition-transform duration-300 group-hover:scale-[1.02]"
-                         style="max-height: 400px; object-fit: contain; margin: 0 auto; display: block;" />
-                    <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-10 rounded-lg transition-all duration-300 flex items-center justify-center">
-                        <span class="text-white text-sm opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-black bg-opacity-50 px-3 py-1 rounded-full">
-                            点击放大查看
-                        </span>
+            <th:block th:if="${post.imagePath != null or post.videoPath != null}">
+                <div class="mb-6 p-4 bg-gray-50 rounded-lg">
+                    <h3 class="text-sm font-medium text-slate-700 mb-4 pb-2 border-b border-gray-200">附件内容</h3>
+                    
+                    <div th:if="${post.videoPath != null}" class="mb-4">
+                        <p class="text-xs text-slate-500 mb-2">视频</p>
+                        <div class="relative group">
+                            <video th:src="${post.videoPath}" 
+                                   class="max-w-full h-auto rounded-lg shadow-md transition-transform duration-300 group-hover:scale-[1.01]"
+                                   style="max-height: 400px; object-fit: contain; margin: 0 auto; display: block;"
+                                   autoplay muted loop playsinline>
+                                您的浏览器不支持视频播放。
+                            </video>
+                            <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-10 rounded-lg transition-all duration-300 flex items-center justify-center pointer-events-none">
+                                <span class="text-white text-sm opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-black bg-opacity-50 px-3 py-1 rounded-full">
+                                    点击放大查看
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div th:if="${post.imagePath != null}">
+                        <p class="text-xs text-slate-500 mb-2" th:if="${post.videoPath != null}">图片</p>
+                        <div class="relative group cursor-pointer" id="postImageContainer">
+                            <img th:src="${post.imagePath}" alt="Post image" id="postImage"
+                                 class="max-w-full h-auto rounded-lg shadow-md transition-transform duration-300 group-hover:scale-[1.01]"
+                                 style="max-height: 400px; object-fit: contain; margin: 0 auto; display: block;" />
+                            <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-10 rounded-lg transition-all duration-300 flex items-center justify-center">
+                                <span class="text-white text-sm opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-black bg-opacity-50 px-3 py-1 rounded-full">
+                                    点击放大查看
+                                </span>
+                            </div>
+                        </div>
                     </div>
                 </div>
-            </div>
-            
-            <div th:if="${post.videoPath != null}" class="mb-6">
-                <h3 class="text-sm font-medium text-slate-500 mb-3">视频</h3>
-                <div class="relative group">
-                    <video th:src="${post.videoPath}" 
-                           class="max-w-full h-auto rounded-lg shadow-md transition-transform duration-300 group-hover:scale-[1.02]"
-                           style="max-height: 400px; object-fit: contain; margin: 0 auto; display: block;"
-                           autoplay muted loop playsinline>
-                        您的浏览器不支持视频播放。
-                    </video>
-                    <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-10 rounded-lg transition-all duration-300 flex items-center justify-center">
-                        <span class="text-white text-sm opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-black bg-opacity-50 px-3 py-1 rounded-full">
-                            点击放大查看
-                        </span>
-                    </div>
-                </div>
-            </div>
+            </th:block>
             
             <div class="flex gap-3">
                 <a th:href="@{'/edit-post/' + ${post.id}}"

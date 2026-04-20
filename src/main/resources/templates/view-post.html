@@ -45,6 +45,23 @@
                 </div>
             </div>
             
+            <div th:if="${post.videoPath != null}" class="mb-6">
+                <h3 class="text-sm font-medium text-slate-500 mb-3">视频</h3>
+                <div class="relative group">
+                    <video th:src="${post.videoPath}" 
+                           class="max-w-full h-auto rounded-lg shadow-md transition-transform duration-300 group-hover:scale-[1.02]"
+                           style="max-height: 400px; object-fit: contain; margin: 0 auto; display: block;"
+                           autoplay muted loop playsinline>
+                        您的浏览器不支持视频播放。
+                    </video>
+                    <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-10 rounded-lg transition-all duration-300 flex items-center justify-center">
+                        <span class="text-white text-sm opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-black bg-opacity-50 px-3 py-1 rounded-full">
+                            点击放大查看
+                        </span>
+                    </div>
+                </div>
+            </div>
+            
             <div class="flex gap-3">
                 <a th:href="@{'/edit-post/' + ${post.id}}"
                    class="rounded-md bg-slate-800 py-2 px-4 text-sm text-white hover:bg-slate-700">
@@ -82,7 +99,8 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
         </svg>
     </button>
-    <img id="lightboxImage" class="max-w-full max-h-full object-contain p-8" alt="Enlarged image" />
+    <img id="lightboxImage" class="max-w-full max-h-full object-contain p-8 hidden" alt="Enlarged image" />
+    <video id="lightboxVideo" class="max-w-full max-h-full object-contain p-8 hidden" controls autoplay muted></video>
     <div id="lightboxCounter" class="absolute bottom-4 left-1/2 transform -translate-x-1/2 text-white text-sm bg-black bg-opacity-50 px-3 py-1 rounded-full">
         1 / 1
     </div>
@@ -93,25 +111,23 @@
     const postImageContainer = document.getElementById('postImageContainer');
     const lightbox = document.getElementById('lightbox');
     const lightboxImage = document.getElementById('lightboxImage');
+    const lightboxVideo = document.getElementById('lightboxVideo');
     const lightboxClose = document.getElementById('lightboxClose');
     const postImage = document.getElementById('postImage');
     
-    if (!postImageContainer || !lightbox) {
-        console.log('Image container or lightbox not found');
-        return;
-    }
-    
-    if (!postImage || !postImage.src) {
-        console.log('No image found');
-        return;
-    }
-    
-    console.log('Image found, setting up lightbox...');
-    console.log('Image src:', postImage.src);
-    
-    function openLightbox() {
-        console.log('Opening lightbox with src:', postImage.src);
-        lightboxImage.src = postImage.src;
+    function openLightbox(type, src) {
+        if (!src) return;
+        
+        if (type === 'image') {
+            lightboxImage.src = src;
+            lightboxImage.classList.remove('hidden');
+            lightboxVideo.classList.add('hidden');
+        } else if (type === 'video') {
+            lightboxVideo.src = src;
+            lightboxVideo.classList.remove('hidden');
+            lightboxImage.classList.add('hidden');
+        }
+        
         lightbox.classList.remove('hidden');
         lightbox.classList.add('flex');
         document.body.style.overflow = 'hidden';
@@ -121,10 +137,27 @@
         lightbox.classList.add('hidden');
         lightbox.classList.remove('flex');
         document.body.style.overflow = '';
+        lightboxVideo.pause();
+        lightboxVideo.src = '';
     }
     
-    postImageContainer.style.cursor = 'pointer';
-    postImageContainer.addEventListener('click', openLightbox);
+    if (postImageContainer && postImage) {
+        postImageContainer.style.cursor = 'pointer';
+        postImageContainer.addEventListener('click', function() {
+            openLightbox('image', postImage.src);
+        });
+    }
+    
+    const videoElements = document.querySelectorAll('video');
+    videoElements.forEach(function(video) {
+        const videoContainer = video.parentElement;
+        if (videoContainer) {
+            videoContainer.style.cursor = 'pointer';
+            videoContainer.addEventListener('click', function() {
+                openLightbox('video', video.src);
+            });
+        }
+    });
     
     if (lightboxClose) {
         lightboxClose.addEventListener('click', function(e) {
@@ -134,7 +167,7 @@
     }
     
     lightbox.addEventListener('click', function(e) {
-        if (e.target === lightbox || e.target === lightboxImage.parentElement) {
+        if (e.target === lightbox) {
             closeLightbox();
         }
     });

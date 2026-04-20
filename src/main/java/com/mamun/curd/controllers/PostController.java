@@ -8,6 +8,7 @@ import com.mamun.curd.repositories.UserRepository;
 import com.mamun.curd.services.FollowService;
 import com.mamun.curd.services.ImageService;
 import com.mamun.curd.services.LikeService;
+import com.mamun.curd.services.VideoService;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -32,15 +33,17 @@ public class PostController {
     private final FollowService followService;
     private final LikeService likeService;
     private final ImageService imageService;
+    private final VideoService videoService;
 
     public PostController(PostRepository postRepository, UserRepository userRepository,
                           FollowService followService, LikeService likeService,
-                          ImageService imageService) {
+                          ImageService imageService, VideoService videoService) {
         this.postRepository = postRepository;
         this.userRepository = userRepository;
         this.followService = followService;
         this.likeService = likeService;
         this.imageService = imageService;
+        this.videoService = videoService;
     }
 
     @GetMapping("/")
@@ -171,6 +174,7 @@ public class PostController {
     public String createPost(Post post,
                            @RequestParam(required = false) List<String> tags,
                            @RequestParam(value = "image", required = false) MultipartFile image,
+                           @RequestParam(value = "video", required = false) MultipartFile video,
                            HttpSession session) {
         User loggedInUser = (User) session.getAttribute("user");
         if (loggedInUser == null) {
@@ -185,6 +189,17 @@ public class PostController {
             try {
                 String imagePath = imageService.saveImage(image);
                 post.setImagePath(imagePath);
+            } catch (IOException e) {
+                e.printStackTrace();
+            } catch (IllegalArgumentException e) {
+                e.printStackTrace();
+            }
+        }
+        
+        if (video != null && !video.isEmpty()) {
+            try {
+                String videoPath = videoService.saveVideo(video);
+                post.setVideoPath(videoPath);
             } catch (IOException e) {
                 e.printStackTrace();
             } catch (IllegalArgumentException e) {
@@ -260,7 +275,9 @@ public class PostController {
                           Post post,
                           @RequestParam(required = false) List<String> tags,
                           @RequestParam(value = "image", required = false) MultipartFile image,
+                          @RequestParam(value = "video", required = false) MultipartFile video,
                           @RequestParam(value = "deleteImage", required = false, defaultValue = "false") boolean deleteImage,
+                          @RequestParam(value = "deleteVideo", required = false, defaultValue = "false") boolean deleteVideo,
                           HttpSession session) {
         User loggedInUser = (User) session.getAttribute("user");
         if (loggedInUser == null) {
@@ -300,6 +317,24 @@ public class PostController {
             }
         }
         
+        if (deleteVideo || (video != null && !video.isEmpty())) {
+            if (existing.getVideoPath() != null) {
+                videoService.deleteVideo(existing.getVideoPath());
+                existing.setVideoPath(null);
+            }
+        }
+        
+        if (video != null && !video.isEmpty()) {
+            try {
+                String videoPath = videoService.saveVideo(video);
+                existing.setVideoPath(videoPath);
+            } catch (IOException e) {
+                e.printStackTrace();
+            } catch (IllegalArgumentException e) {
+                e.printStackTrace();
+            }
+        }
+        
         postRepository.save(existing);
         return "redirect:/view-post/" + id;
     }
@@ -322,6 +357,10 @@ public class PostController {
         
         if (post.getImagePath() != null) {
             imageService.deleteImage(post.getImagePath());
+        }
+        
+        if (post.getVideoPath() != null) {
+            videoService.deleteVideo(post.getVideoPath());
         }
         
         postRepository.deleteById(id);

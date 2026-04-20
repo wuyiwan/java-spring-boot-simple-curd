@@ -31,6 +31,9 @@ public class Post {
     @Column(length = 500)
     private String imagePath;
 
+    @Column(length = 500)
+    private String videoPath;
+
     public Post() {}
 
     public Post(String title, String content, String user) {
@@ -78,4 +81,7 @@ public class Post {
 
     public String getImagePath() { return imagePath; }
     public void setImagePath(String imagePath) { this.imagePath = imagePath; }
+
+    public String getVideoPath() { return videoPath; }
+    public void setVideoPath(String videoPath) { this.videoPath = videoPath; }
 }

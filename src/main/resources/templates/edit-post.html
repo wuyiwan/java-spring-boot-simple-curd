@@ -49,6 +49,27 @@
                         </div>
                         <div class="w-full max-w-sm min-w-[200px]">
                             <label class="block mb-2 text-sm text-slate-600">
+                                视频
+                            </label>
+                            <div class="relative">
+                                <input type="file" name="video" id="videoInput" accept="video/*"
+                                    class="w-full bg-transparent placeholder:text-slate-400 text-slate-700 text-sm border border-slate-200 rounded-md px-3 py-2 transition duration-300 ease focus:outline-none focus:border-slate-400 hover:border-slate-300 shadow-sm focus:shadow" />
+                                <p class="text-xs text-slate-500 mt-1">支持 MP4, WebM, OGG, MOV, AVI 格式，最大 10MB</p>
+                            </div>
+                            <div id="videoPreviewContainer" class="mt-3" th:classappend="${post.videoPath == null} ? 'hidden' : ''">
+                                <video id="videoPreview" class="max-w-full h-auto rounded-md border border-slate-200" style="max-height: 200px;" controls
+                                     th:src="${post.videoPath != null ? post.videoPath : ''}"></video>
+                                <div class="flex gap-2 mt-2">
+                                    <label class="flex items-center gap-1 cursor-pointer">
+                                        <input type="checkbox" name="deleteVideo" id="deleteVideoCheckbox"
+                                            class="rounded border-slate-300 text-slate-800 focus:ring-slate-500" />
+                                        <span class="text-xs text-red-500">删除现有视频</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="w-full max-w-sm min-w-[200px]">
+                            <label class="block mb-2 text-sm text-slate-600">
                                 Content
                             </label>
                             <textarea name="content"
@@ -130,6 +151,52 @@ document.addEventListener('DOMContentLoaded', function() {
                 imagePreviewContainer.classList.add('hidden');
             } else if (hasExistingImage) {
                 imagePreviewContainer.classList.remove('hidden');
+            }
+        });
+    }
+
+    const videoInput = document.getElementById('videoInput');
+    const videoPreviewContainer = document.getElementById('videoPreviewContainer');
+    const videoPreview = document.getElementById('videoPreview');
+    const deleteVideoCheckbox = document.getElementById('deleteVideoCheckbox');
+    
+    const hasExistingVideo = /*[[${post.videoPath != null}]]*/ false;
+
+    videoInput.addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (file) {
+            if (file.size > 10 * 1024 * 1024) {
+                alert('视频大小不能超过10MB');
+                videoInput.value = '';
+                return;
+            }
+            
+            const allowedTypes = ['video/mp4', 'video/webm', 'video/ogg', 'video/quicktime', 'video/x-msvideo'];
+            if (!allowedTypes.includes(file.type)) {
+                alert('仅支持 MP4, WebM, OGG, MOV, AVI 格式的视频');
+                videoInput.value = '';
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                videoPreview.src = e.target.result;
+                videoPreviewContainer.classList.remove('hidden');
+                if (deleteVideoCheckbox) {
+                    deleteVideoCheckbox.checked = false;
+                }
+            };
+            reader.readAsDataURL(file);
+        }
+    });
+
+    if (deleteVideoCheckbox) {
+        deleteVideoCheckbox.addEventListener('change', function() {
+            if (this.checked) {
+                videoInput.value = '';
+                videoPreviewContainer.classList.add('hidden');
+            } else if (hasExistingVideo) {
+                videoPreviewContainer.classList.remove('hidden');
             }
         });
     }

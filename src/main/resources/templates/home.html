@@ -103,6 +103,7 @@
                     <th class="px-6 py-3">Likes</th>
                     <th class="px-6 py-3">Content</th>
                     <th class="px-6 py-3">Image</th>
+                    <th class="px-6 py-3">Video</th>
                     <th class="px-6 py-3 text-center">Actions</th>
                 </tr>
             </thead>
@@ -198,6 +199,25 @@
                             </svg>
                         </div>
                     </td>
+                    <td class="px-6 py-4">
+                        <div th:if="${post.videoPath != null}" 
+                             class="w-16 h-12 bg-gray-100 rounded overflow-hidden cursor-pointer relative group home-post-video"
+                             th:data-video-src="${post.videoPath}">
+                            <video th:src="${post.videoPath}" class="w-full h-full object-cover" muted></video>
+                            <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-30 transition-all duration-300 flex items-center justify-center">
+                                <svg class="w-6 h-6 text-white opacity-0 group-hover:opacity-100 transition-opacity duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path>
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                </svg>
+                            </div>
+                        </div>
+                        <div th:if="${post.videoPath == null}" class="w-16 h-12 bg-gray-100 rounded flex items-center justify-center">
+                            <svg class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                        </div>
+                    </td>
                     <td class="px-6 py-4 text-center">
                         <div class="flex items-center justify-center gap-2">
                             <a th:href="@{'/view-post/' + ${post.id}}"
@@ -231,22 +251,34 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
         </svg>
     </button>
-    <img id="homeLightboxImage" class="max-w-full max-h-full object-contain p-8" alt="Enlarged image" />
+    <img id="homeLightboxImage" class="max-w-full max-h-full object-contain p-8 hidden" alt="Enlarged image" />
+    <video id="homeLightboxVideo" class="max-w-full max-h-full object-contain p-8 hidden" controls autoplay muted></video>
 </div>
 
 <script>
 (function() {
     const homeLightbox = document.getElementById('homeLightbox');
     const homeLightboxImage = document.getElementById('homeLightboxImage');
+    const homeLightboxVideo = document.getElementById('homeLightboxVideo');
     const homeLightboxClose = document.getElementById('homeLightboxClose');
     
-    if (!homeLightbox || !homeLightboxImage) {
+    if (!homeLightbox || !homeLightboxImage || !homeLightboxVideo) {
         return;
     }
     
-    function openHomeLightbox(imageSrc) {
-        if (!imageSrc) return;
-        homeLightboxImage.src = imageSrc;
+    function openHomeLightbox(type, src) {
+        if (!src) return;
+        
+        if (type === 'image') {
+            homeLightboxImage.src = src;
+            homeLightboxImage.classList.remove('hidden');
+            homeLightboxVideo.classList.add('hidden');
+        } else if (type === 'video') {
+            homeLightboxVideo.src = src;
+            homeLightboxVideo.classList.remove('hidden');
+            homeLightboxImage.classList.add('hidden');
+        }
+        
         homeLightbox.classList.remove('hidden');
         homeLightbox.classList.add('flex');
         document.body.style.overflow = 'hidden';
@@ -256,6 +288,8 @@
         homeLightbox.classList.add('hidden');
         homeLightbox.classList.remove('flex');
         document.body.style.overflow = '';
+        homeLightboxVideo.pause();
+        homeLightboxVideo.src = '';
     }
     
     const imageContainers = document.querySelectorAll('.home-post-image');
@@ -263,7 +297,17 @@
         container.addEventListener('click', function() {
             const imageSrc = this.getAttribute('data-image-src');
             if (imageSrc) {
-                openHomeLightbox(imageSrc);
+                openHomeLightbox('image', imageSrc);
+            }
+        });
+    });
+    
+    const videoContainers = document.querySelectorAll('.home-post-video');
+    videoContainers.forEach(function(container) {
+        container.addEventListener('click', function() {
+            const videoSrc = this.getAttribute('data-video-src');
+            if (videoSrc) {
+                openHomeLightbox('video', videoSrc);
             }
         });
     });

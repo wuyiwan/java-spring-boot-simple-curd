@@ -28,6 +28,9 @@ public class Post {
     @Column(length = 500)
     private String tags;
 
+    @Column(length = 500)
+    private String imagePath;
+
     public Post() {}
 
     public Post(String title, String content, String user) {
@@ -72,4 +75,7 @@ public class Post {
         }
         return Arrays.asList(tags.split(","));
     }
+
+    public String getImagePath() { return imagePath; }
+    public void setImagePath(String imagePath) { this.imagePath = imagePath; }
 }

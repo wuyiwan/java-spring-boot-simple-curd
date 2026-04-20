@@ -6,6 +6,7 @@ import com.mamun.curd.models.User;
 import com.mamun.curd.repositories.PostRepository;
 import com.mamun.curd.repositories.UserRepository;
 import com.mamun.curd.services.FollowService;
+import com.mamun.curd.services.ImageService;
 import com.mamun.curd.services.LikeService;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Controller;
@@ -14,6 +15,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -28,13 +31,16 @@ public class PostController {
     private final UserRepository userRepository;
     private final FollowService followService;
     private final LikeService likeService;
+    private final ImageService imageService;
 
     public PostController(PostRepository postRepository, UserRepository userRepository,
-                          FollowService followService, LikeService likeService) {
+                          FollowService followService, LikeService likeService,
+                          ImageService imageService) {
         this.postRepository = postRepository;
         this.userRepository = userRepository;
         this.followService = followService;
         this.likeService = likeService;
+        this.imageService = imageService;
     }
 
     @GetMapping("/")
@@ -164,6 +170,7 @@ public class PostController {
     @PostMapping("/create-post")
     public String createPost(Post post,
                            @RequestParam(required = false) List<String> tags,
+                           @RequestParam(value = "image", required = false) MultipartFile image,
                            HttpSession session) {
         User loggedInUser = (User) session.getAttribute("user");
         if (loggedInUser == null) {
@@ -173,6 +180,18 @@ public class PostController {
         if (tags != null && !tags.isEmpty()) {
             post.setTagsList(tags);
         }
+        
+        if (image != null && !image.isEmpty()) {
+            try {
+                String imagePath = imageService.saveImage(image);
+                post.setImagePath(imagePath);
+            } catch (IOException e) {
+                e.printStackTrace();
+            } catch (IllegalArgumentException e) {
+                e.printStackTrace();
+            }
+        }
+        
         postRepository.save(post);
         return "redirect:/";
     }
@@ -240,6 +259,8 @@ public class PostController {
     public String editPost(@PathVariable Long id, 
                           Post post,
                           @RequestParam(required = false) List<String> tags,
+                          @RequestParam(value = "image", required = false) MultipartFile image,
+                          @RequestParam(value = "deleteImage", required = false, defaultValue = "false") boolean deleteImage,
                           HttpSession session) {
         User loggedInUser = (User) session.getAttribute("user");
         if (loggedInUser == null) {
@@ -260,6 +281,25 @@ public class PostController {
         if (tags != null) {
             existing.setTagsList(tags);
         }
+        
+        if (deleteImage || (image != null && !image.isEmpty())) {
+            if (existing.getImagePath() != null) {
+                imageService.deleteImage(existing.getImagePath());
+                existing.setImagePath(null);
+            }
+        }
+        
+        if (image != null && !image.isEmpty()) {
+            try {
+                String imagePath = imageService.saveImage(image);
+                existing.setImagePath(imagePath);
+            } catch (IOException e) {
+                e.printStackTrace();
+            } catch (IllegalArgumentException e) {
+                e.printStackTrace();
+            }
+        }
+        
         postRepository.save(existing);
         return "redirect:/view-post/" + id;
     }
@@ -278,6 +318,10 @@ public class PostController {
         
         if (!post.getUser().equals(loggedInUser.getUsername())) {
             return "redirect:/view-post/" + id;
+        }
+        
+        if (post.getImagePath() != null) {
+            imageService.deleteImage(post.getImagePath());
         }
         
         postRepository.deleteById(id);

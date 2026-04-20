@@ -11,7 +11,6 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "follows", indexes = {
-    @Index(name = "idx_follows_follower_id", columnList = "followerId"),
     @Index(name = "idx_follows_following_id", columnList = "followingId"),
     @Index(name = "idx_follows_follower_following", columnList = "followerId, followingId", unique = true)
 })

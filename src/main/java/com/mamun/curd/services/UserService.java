@@ -2,7 +2,10 @@ package com.mamun.curd.services;
 
 import com.mamun.curd.models.User;
 import com.mamun.curd.repositories.UserRepository;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
+
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.List;
@@ -33,6 +36,7 @@ public class UserService {
         }
     }
 
+    @CacheEvict(value = {"users", "user"}, allEntries = true)
     public User register(String username, String password, String email) {
         if (userRepository.existsByUsername(username)) {
             throw new RuntimeException("Username already exists");
@@ -45,6 +49,7 @@ public class UserService {
         return userRepository.save(user);
     }
 
+    @CacheEvict(value = {"users", "user"}, allEntries = true)
     public User register(String username, String password, String email, List<String> preferences) {
         if (userRepository.existsByUsername(username)) {
             throw new RuntimeException("Username already exists");
@@ -57,12 +62,13 @@ public class UserService {
         return userRepository.save(user);
     }
 
+    @CacheEvict(value = {"users", "user"}, allEntries = true)
     public User updateUser(User user) {
         return userRepository.save(user);
     }
 
     public Optional<User> login(String username, String password) {
-        Optional<User> userOpt = userRepository.findByUsername(username);
+        Optional<User> userOpt = findByUsername(username);
         if (userOpt.isPresent()) {
             User user = userOpt.get();
             String hashedPassword = hashPassword(password);
@@ -73,10 +79,12 @@ public class UserService {
         return Optional.empty();
     }
 
+    @Cacheable(value = "user", key = "'username:' + #username")
     public Optional<User> findByUsername(String username) {
         return userRepository.findByUsername(username);
     }
 
+    @Cacheable(value = "user", key = "'id:' + #id")
     public Optional<User> findById(Long id) {
         return userRepository.findById(id);
     }

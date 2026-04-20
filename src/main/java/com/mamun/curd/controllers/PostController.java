@@ -1,6 +1,7 @@
 package com.mamun.curd.controllers;
 
 import com.mamun.curd.constants.Tags;
+import com.mamun.curd.events.LikeEvent;
 import com.mamun.curd.models.Post;
 import com.mamun.curd.models.User;
 import com.mamun.curd.repositories.PostRepository;
@@ -10,6 +11,7 @@ import com.mamun.curd.services.ImageService;
 import com.mamun.curd.services.LikeService;
 import com.mamun.curd.services.VideoService;
 import jakarta.servlet.http.HttpSession;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,7 +25,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 @Controller
 public class PostController {
@@ -34,28 +35,31 @@ public class PostController {
     private final LikeService likeService;
     private final ImageService imageService;
     private final VideoService videoService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public PostController(PostRepository postRepository, UserRepository userRepository,
                           FollowService followService, LikeService likeService,
-                          ImageService imageService, VideoService videoService) {
+                          ImageService imageService, VideoService videoService,
+                          ApplicationEventPublisher eventPublisher) {
         this.postRepository = postRepository;
         this.userRepository = userRepository;
         this.followService = followService;
         this.likeService = likeService;
         this.imageService = imageService;
         this.videoService = videoService;
+        this.eventPublisher = eventPublisher;
     }
 
     @GetMapping("/")
-    public String home(Model model, 
+    public String home(Model model,
                       @RequestParam(required = false) String user,
                       HttpSession session) {
         model.addAttribute("page", "home");
         model.addAttribute("selectedUser", user);
-        
+
         User loggedInUser = (User) session.getAttribute("user");
         model.addAttribute("loggedInUser", loggedInUser);
-        
+
         List<Post> allPosts = postRepository.findAll();
         List<String> postUsers = allPosts.stream()
                 .map(Post::getUser)
@@ -64,29 +68,29 @@ public class PostController {
                 .sorted()
                 .toList();
         model.addAttribute("postUsers", postUsers);
-        
+
         List<Post> postsToDisplay;
         Map<Long, Long> postLikeCounts = new HashMap<>();
         Map<Long, Boolean> userLikedPosts = new HashMap<>();
-        
+
         if (loggedInUser != null) {
             List<String> followingUsernames = followService.getFollowingUsernames(loggedInUser.getId());
             model.addAttribute("followingUsernames", followingUsernames);
-            
+
             List<User> recommendedUsers = followService.getRecommendedUsers(loggedInUser, 5);
             model.addAttribute("recommendedUsers", recommendedUsers);
-            
+
             Map<Long, Boolean> canLikePosts = new HashMap<>();
-            
+
             for (Post post : allPosts) {
                 postLikeCounts.put(post.getId(), likeService.getLikeCount(post.getId()));
                 userLikedPosts.put(post.getId(), likeService.hasLiked(loggedInUser.getId(), post.getId()));
-                
+
                 boolean canLike = false;
                 Optional<User> postAuthorOpt = userRepository.findByUsername(post.getUser());
                 if (postAuthorOpt.isPresent()) {
                     User postAuthor = postAuthorOpt.get();
-                    if (postAuthor.getId().equals(loggedInUser.getId()) || 
+                    if (postAuthor.getId().equals(loggedInUser.getId()) ||
                         followService.isFollowing(loggedInUser.getId(), postAuthor.getId())) {
                         canLike = true;
                     }
@@ -101,14 +105,14 @@ public class PostController {
         }
         model.addAttribute("postLikeCounts", postLikeCounts);
         model.addAttribute("userLikedPosts", userLikedPosts);
-        
-        if (loggedInUser != null && loggedInUser.getPreferencesList() != null 
+
+        if (loggedInUser != null && loggedInUser.getPreferencesList() != null
                 && !loggedInUser.getPreferencesList().isEmpty()) {
             List<String> userPreferences = loggedInUser.getPreferencesList();
             model.addAttribute("hasPreferences", true);
-            
+
             List<String> followingUsernames = followService.getFollowingUsernames(loggedInUser.getId());
-            
+
             List<Post> preferencePosts = allPosts.stream()
                     .filter(post -> countMatchingTags(post, userPreferences) > 0)
                     .sorted((p1, p2) -> {
@@ -117,21 +121,21 @@ public class PostController {
                         return Long.compare(p2Match, p1Match);
                     })
                     .toList();
-            
+
             List<Post> followingPosts = allPosts.stream()
                     .filter(post -> followingUsernames.contains(post.getUser()))
                     .filter(post -> !preferencePosts.contains(post))
                     .toList();
-            
+
             postsToDisplay = new ArrayList<>();
             postsToDisplay.addAll(preferencePosts);
             postsToDisplay.addAll(followingPosts);
-            
+
             java.util.Set<Long> preferenceIds = preferencePosts.stream()
                     .map(Post::getId)
                     .collect(java.util.stream.Collectors.toSet());
             model.addAttribute("matchingPostIds", preferenceIds);
-            
+
             model.addAttribute("hasFollowingPosts", !followingPosts.isEmpty());
         } else {
             model.addAttribute("hasPreferences", false);
@@ -143,11 +147,11 @@ public class PostController {
             model.addAttribute("matchingPostIds", new java.util.HashSet<>());
             model.addAttribute("hasFollowingPosts", false);
         }
-        
+
         model.addAttribute("posts", postsToDisplay);
         return "layouts/main";
     }
-    
+
     private long countMatchingTags(Post post, List<String> preferences) {
         if (post.getTagsList() == null || post.getTagsList().isEmpty()) {
             return 0;
@@ -184,7 +188,7 @@ public class PostController {
         if (tags != null && !tags.isEmpty()) {
             post.setTagsList(tags);
         }
-        
+
         if (image != null && !image.isEmpty()) {
             try {
                 String imagePath = imageService.saveImage(image);
@@ -195,7 +199,7 @@ public class PostController {
                 e.printStackTrace();
             }
         }
-        
+
         if (video != null && !video.isEmpty()) {
             try {
                 String videoPath = videoService.saveVideo(video);
@@ -206,7 +210,7 @@ public class PostController {
                 e.printStackTrace();
             }
         }
-        
+
         postRepository.save(post);
         return "redirect:/";
     }
@@ -217,22 +221,22 @@ public class PostController {
         if (post == null) {
             return "redirect:/";
         }
-        
+
         User loggedInUser = (User) session.getAttribute("user");
         model.addAttribute("loggedInUser", loggedInUser);
-        
+
         long likeCount = likeService.getLikeCount(post.getId());
         model.addAttribute("likeCount", likeCount);
-        
+
         if (loggedInUser != null) {
             boolean hasLiked = likeService.hasLiked(loggedInUser.getId(), post.getId());
             model.addAttribute("hasLiked", hasLiked);
-            
+
             boolean canLike = false;
             Optional<User> postAuthorOpt = userRepository.findByUsername(post.getUser());
             if (postAuthorOpt.isPresent()) {
                 User postAuthor = postAuthorOpt.get();
-                if (postAuthor.getId().equals(loggedInUser.getId()) || 
+                if (postAuthor.getId().equals(loggedInUser.getId()) ||
                     followService.isFollowing(loggedInUser.getId(), postAuthor.getId())) {
                     canLike = true;
                 }
@@ -242,7 +246,7 @@ public class PostController {
             model.addAttribute("hasLiked", false);
             model.addAttribute("canLike", false);
         }
-        
+
         model.addAttribute("page", "view-post");
         model.addAttribute("post", post);
         return "layouts/main";
@@ -254,16 +258,16 @@ public class PostController {
         if (loggedInUser == null) {
             return "redirect:/login";
         }
-        
+
         Post post = postRepository.findById(id).orElse(null);
         if (post == null) {
             return "redirect:/";
         }
-        
+
         if (!post.getUser().equals(loggedInUser.getUsername())) {
             return "redirect:/view-post/" + id;
         }
-        
+
         model.addAttribute("page", "edit-post");
         model.addAttribute("post", post);
         model.addAttribute("allTags", Tags.getAllTags());
@@ -271,7 +275,7 @@ public class PostController {
     }
 
     @PostMapping("/edit-post/{id}")
-    public String editPost(@PathVariable Long id, 
+    public String editPost(@PathVariable Long id,
                           Post post,
                           @RequestParam(required = false) List<String> tags,
                           @RequestParam(value = "image", required = false) MultipartFile image,
@@ -283,29 +287,29 @@ public class PostController {
         if (loggedInUser == null) {
             return "redirect:/login";
         }
-        
+
         Post existing = postRepository.findById(id).orElse(null);
         if (existing == null) {
             return "redirect:/";
         }
-        
+
         if (!existing.getUser().equals(loggedInUser.getUsername())) {
             return "redirect:/view-post/" + id;
         }
-        
+
         existing.setTitle(post.getTitle());
         existing.setContent(post.getContent());
         if (tags != null) {
             existing.setTagsList(tags);
         }
-        
+
         if (deleteImage || (image != null && !image.isEmpty())) {
             if (existing.getImagePath() != null) {
                 imageService.deleteImage(existing.getImagePath());
                 existing.setImagePath(null);
             }
         }
-        
+
         if (image != null && !image.isEmpty()) {
             try {
                 String imagePath = imageService.saveImage(image);
@@ -316,14 +320,14 @@ public class PostController {
                 e.printStackTrace();
             }
         }
-        
+
         if (deleteVideo || (video != null && !video.isEmpty())) {
             if (existing.getVideoPath() != null) {
                 videoService.deleteVideo(existing.getVideoPath());
                 existing.setVideoPath(null);
             }
         }
-        
+
         if (video != null && !video.isEmpty()) {
             try {
                 String videoPath = videoService.saveVideo(video);
@@ -334,7 +338,7 @@ public class PostController {
                 e.printStackTrace();
             }
         }
-        
+
         postRepository.save(existing);
         return "redirect:/view-post/" + id;
     }
@@ -345,24 +349,24 @@ public class PostController {
         if (loggedInUser == null) {
             return "redirect:/login";
         }
-        
+
         Post post = postRepository.findById(id).orElse(null);
         if (post == null) {
             return "redirect:/";
         }
-        
+
         if (!post.getUser().equals(loggedInUser.getUsername())) {
             return "redirect:/view-post/" + id;
         }
-        
+
         if (post.getImagePath() != null) {
             imageService.deleteImage(post.getImagePath());
         }
-        
+
         if (post.getVideoPath() != null) {
             videoService.deleteVideo(post.getVideoPath());
         }
-        
+
         postRepository.deleteById(id);
         return "redirect:/";
     }
@@ -373,13 +377,9 @@ public class PostController {
         if (loggedInUser == null) {
             return "redirect:/login";
         }
-        
-        try {
-            likeService.likePost(loggedInUser.getId(), id);
-        } catch (RuntimeException e) {
-            // 忽略错误，继续重定向
-        }
-        
+
+        eventPublisher.publishEvent(new LikeEvent(loggedInUser.getId(), id, LikeEvent.LikeAction.LIKE));
+
         return "redirect:/view-post/" + id;
     }
 
@@ -389,13 +389,9 @@ public class PostController {
         if (loggedInUser == null) {
             return "redirect:/login";
         }
-        
-        try {
-            likeService.unlikePost(loggedInUser.getId(), id);
-        } catch (RuntimeException e) {
-            // 忽略错误，继续重定向
-        }
-        
+
+        eventPublisher.publishEvent(new LikeEvent(loggedInUser.getId(), id, LikeEvent.LikeAction.UNLIKE));
+
         return "redirect:/view-post/" + id;
     }
 
@@ -405,17 +401,17 @@ public class PostController {
         if (loggedInUser == null) {
             return "redirect:/login";
         }
-        
+
         try {
             if (likeService.hasLiked(loggedInUser.getId(), id)) {
-                likeService.unlikePost(loggedInUser.getId(), id);
+                eventPublisher.publishEvent(new LikeEvent(loggedInUser.getId(), id, LikeEvent.LikeAction.UNLIKE));
             } else {
-                likeService.likePost(loggedInUser.getId(), id);
+                eventPublisher.publishEvent(new LikeEvent(loggedInUser.getId(), id, LikeEvent.LikeAction.LIKE));
             }
         } catch (RuntimeException e) {
             // 忽略错误，继续重定向
         }
-        
+
         return "redirect:/";
     }
 }

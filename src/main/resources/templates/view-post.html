@@ -88,25 +88,30 @@
     </div>
 </div>
 
-<script th:inline="javascript">
-document.addEventListener('DOMContentLoaded', function() {
+<script>
+(function() {
     const postImageContainer = document.getElementById('postImageContainer');
     const lightbox = document.getElementById('lightbox');
     const lightboxImage = document.getElementById('lightboxImage');
     const lightboxClose = document.getElementById('lightboxClose');
-    const lightboxPrev = document.getElementById('lightboxPrev');
-    const lightboxNext = document.getElementById('lightboxNext');
     const postImage = document.getElementById('postImage');
     
-    const hasImage = /*[[${post.imagePath != null}]]*/ false;
-    const imageSrc = /*[[${post.imagePath}]]*/ '';
-    
-    if (!hasImage || !postImageContainer) {
+    if (!postImageContainer || !lightbox) {
+        console.log('Image container or lightbox not found');
         return;
     }
     
+    if (!postImage || !postImage.src) {
+        console.log('No image found');
+        return;
+    }
+    
+    console.log('Image found, setting up lightbox...');
+    console.log('Image src:', postImage.src);
+    
     function openLightbox() {
-        lightboxImage.src = imageSrc;
+        console.log('Opening lightbox with src:', postImage.src);
+        lightboxImage.src = postImage.src;
         lightbox.classList.remove('hidden');
         lightbox.classList.add('flex');
         document.body.style.overflow = 'hidden';
@@ -118,21 +123,26 @@ document.addEventListener('DOMContentLoaded', function() {
         document.body.style.overflow = '';
     }
     
+    postImageContainer.style.cursor = 'pointer';
     postImageContainer.addEventListener('click', openLightbox);
-    lightboxClose.addEventListener('click', closeLightbox);
+    
+    if (lightboxClose) {
+        lightboxClose.addEventListener('click', function(e) {
+            e.stopPropagation();
+            closeLightbox();
+        });
+    }
     
     lightbox.addEventListener('click', function(e) {
-        if (e.target === lightbox) {
+        if (e.target === lightbox || e.target === lightboxImage.parentElement) {
             closeLightbox();
         }
     });
     
     document.addEventListener('keydown', function(e) {
-        if (!lightbox.classList.contains('hidden')) {
-            if (e.key === 'Escape') {
-                closeLightbox();
-            }
+        if (e.key === 'Escape' && !lightbox.classList.contains('hidden')) {
+            closeLightbox();
         }
     });
-});
+})();
 </script>

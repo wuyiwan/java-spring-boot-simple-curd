@@ -80,14 +80,6 @@ public class LikeService {
         if (userOpt.isEmpty()) {
             return 0;
         }
-
-        User user = userOpt.get();
-        List<Post> posts = postRepository.findByUser(user.getUsername());
-
-        long totalLikes = 0;
-        for (Post post : posts) {
-            totalLikes += likeRepository.countByPostId(post.getId());
-        }
-        return totalLikes;
+        return likeRepository.countTotalLikesByUsername(userOpt.get().getUsername());
     }
 }

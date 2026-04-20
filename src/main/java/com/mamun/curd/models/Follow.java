@@ -5,11 +5,16 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "follows")
+@Table(name = "follows", indexes = {
+    @Index(name = "idx_follows_follower_id", columnList = "followerId"),
+    @Index(name = "idx_follows_following_id", columnList = "followingId"),
+    @Index(name = "idx_follows_follower_following", columnList = "followerId, followingId", unique = true)
+})
 public class Follow {
 
     @Id

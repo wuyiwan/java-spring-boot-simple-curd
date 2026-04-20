@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -81,35 +82,49 @@ public class FollowService {
 
     @Cacheable(value = "recommendedUsers", key = "'recommended:' + #currentUser.id + ':' + #limit")
     public List<User> getRecommendedUsers(User currentUser, int limit) {
-        List<User> allUsers = userRepository.findAll();
         List<User> followingUsers = getFollowingUsers(currentUser.getId());
-        List<Long> followingIds = followingUsers.stream()
+        List<Long> excludeIds = new ArrayList<>();
+        excludeIds.add(currentUser.getId());
+        excludeIds.addAll(followingUsers.stream()
                 .map(User::getId)
-                .collect(Collectors.toList());
+                .collect(Collectors.toList()));
 
         List<String> currentUserPreferences = currentUser.getPreferencesList();
-
-        return allUsers.stream()
-                .filter(user -> !user.getId().equals(currentUser.getId()))
-                .filter(user -> !followingIds.contains(user.getId()))
-                .sorted((u1, u2) -> {
-                    long match1 = countMatchingPreferences(u1, currentUserPreferences);
-                    long match2 = countMatchingPreferences(u2, currentUserPreferences);
+        
+        List<Object[]> candidateData = userRepository.findIdAndPreferencesExcludingIds(excludeIds);
+        
+        List<Long> sortedIds = candidateData.stream()
+                .sorted((data1, data2) -> {
+                    long match1 = countMatchingPreferencesFromData(data1[1], currentUserPreferences);
+                    long match2 = countMatchingPreferencesFromData(data2[1], currentUserPreferences);
                     return Long.compare(match2, match1);
                 })
+                .map(data -> (Long) data[0])
                 .limit(limit)
                 .collect(Collectors.toList());
+        
+        return userRepository.findAllById(sortedIds).stream()
+                .sorted((u1, u2) -> {
+                    int idx1 = sortedIds.indexOf(u1.getId());
+                    int idx2 = sortedIds.indexOf(u2.getId());
+                    return Integer.compare(idx1, idx2);
+                })
+                .collect(Collectors.toList());
     }
-
-    private long countMatchingPreferences(User user, List<String> preferences) {
+    
+    private long countMatchingPreferencesFromData(Object preferencesObj, List<String> preferences) {
         if (preferences == null || preferences.isEmpty()) {
             return 0;
         }
-        List<String> userPreferences = user.getPreferencesList();
-        if (userPreferences == null || userPreferences.isEmpty()) {
+        if (preferencesObj == null) {
             return 0;
         }
-        return userPreferences.stream()
+        String userPreferences = preferencesObj.toString();
+        if (userPreferences.isEmpty()) {
+            return 0;
+        }
+        List<String> userPrefList = Arrays.asList(userPreferences.split(","));
+        return userPrefList.stream()
                 .filter(preferences::contains)
                 .count();
     }
